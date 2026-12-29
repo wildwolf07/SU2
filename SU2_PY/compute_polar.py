@@ -448,7 +448,8 @@ def main():
         for j in range(0, nPolara):
             if polarSweepType < 3:
                 AngleAttack = alpha[j]
-                SIDESLIP_ANGLE = beta[0]
+                # Fixed roll gives a sideslip per angle, fixed sideslip a single value.
+                SIDESLIP_ANGLE = beta[j] if nBeta > 1 else beta[0]
             elif polarSweepType == 3:
                 AngleAttack = alpha[0]
                 SIDESLIP_ANGLE = beta[j]

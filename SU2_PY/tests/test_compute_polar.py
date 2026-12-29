@@ -25,9 +25,11 @@ class ComputePolarTests(unittest.TestCase):
         solution="solution_flow",
         table="CSV",
         prefix="history",
+        direction="",
     ):
         """sweep of the QuickStart case, returns the angles given to the solver"""
         angles = []
+        self.sideslips = []
         history = prefix + "_direct" + (".dat" if table == "TECPLOT" else ".csv")
         header = '"AOA","CL"\n'
         if table == "TECPLOT":
@@ -36,6 +38,7 @@ class ComputePolarTests(unittest.TestCase):
         def func(name, config, state):
             if not angles or angles[-1] != config.AOA:
                 angles.append(config.AOA)
+                self.sideslips.append(config.SIDESLIP_ANGLE)
             if config.RESTART_SOL == "YES":
                 self.assertTrue(os.path.isfile(state.FILES.DIRECT))
             os.makedirs("DIRECT", exist_ok=True)
@@ -47,6 +50,9 @@ class ComputePolarTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             os.chdir(folder)
             shutil.copy(ROOT / "TestCases/polar/naca0012/polarCtrl.in", folder)
+            if direction:
+                with open("polarCtrl.in", "a") as control:
+                    control.write("\n" + direction + "\n")
             config = (ROOT / "QuickStart/inv_NACA0012.cfg").read_text()
             config = config.replace("OUTPUT_FILES= (RESTART,", options)
             config = config.replace("TABULAR_FORMAT= CSV", "TABULAR_FORMAT= " + table)
@@ -75,6 +81,20 @@ class ComputePolarTests(unittest.TestCase):
             os.chdir(ROOT)
         self.assertEqual(angles[len(first_sweep) :], first_sweep)
         return first_sweep
+
+    def test_fixed_roll(self):
+        # At 45 degrees of roll, tan(beta) = tan(alpha) for this sweep.
+        angles = self.sweep(
+            "OUTPUT_FILES= (RESTART,", ".dat", direction="roll angles : 45.0"
+        )
+        for alpha, beta in zip(angles * 2, self.sideslips):
+            self.assertAlmostEqual(beta, alpha)
+
+    def test_fixed_sideslip(self):
+        angles = self.sweep(
+            "OUTPUT_FILES= (RESTART,", ".dat", direction="side slip angle : 3.0"
+        )
+        self.assertEqual(self.sideslips, [3.0] * (2 * len(angles)))
 
     def test_default_restart_format(self):
         self.assertEqual(
